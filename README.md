@@ -8,7 +8,7 @@ Note-reading practice for beginning bass players: read a note on the bass clef s
 - **String & Fret**: name the string, then the fret.
 - **Read a Line**: a short line in 4/4, read note by note.
 
-**Levels**: open strings; E and A strings; D and G strings; all four strings; sharps; flats; 5th position; 7th position; anywhere on frets 0–7 (any correct spot counts).
+**Levels**: open strings; E and A strings; D and G strings; all four strings; sharps; flats; 5th position; 7th position; anywhere on frets 0–7; natural notes to the 12th fret; all notes to the 12th fret (sharps and flats written both ways). On the multi-spot levels any correct string counts.
 
 A single self-contained `index.html` (Bootstrap 5.3, Google Fonts and a Font Awesome kit), served with GitHub Pages. Scores are saved in each browser's local storage.
 
