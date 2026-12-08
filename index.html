@@ -148,6 +148,8 @@ details summary{font-weight:700;cursor:pointer;margin-top:16px}
 .staff .tabn{font:700 13px var(--lato);fill:var(--ink)}
 .staff .tbg{fill:var(--panel)}
 .ref small{font-weight:400}
+.pick small{line-height:1.15}
+@media(max-width:520px){.pick .sw{display:block}}
 </style>
 </head>
 <body>
@@ -212,6 +214,7 @@ details summary{font-weight:700;cursor:pointer;margin-top:16px}
     <div class="col-lg-6"><div class="card"><div class="card-body">
       <div class="toolbar"><h2 class="ks-title">Which string?</h2><div class="score" id="ws-score"></div></div>
       <svg class="staff" id="ws-staff" viewBox="0 0 400 170" aria-label="A note on a staff"></svg>
+      <p class="pick-label">Which string is this note on?</p>
       <div class="pick strs" id="ws-str"></div>
       <p class="keys" id="ws-keys"></p>
       <div class="fb" id="ws-fb" aria-live="polite"></div>
@@ -258,6 +261,7 @@ details summary{font-weight:700;cursor:pointer;margin-top:16px}
       <div class="toolbar"><h2 class="ks-title">Read a line</h2><div class="score" id="rl-score"></div></div>
       <p class="text-body-secondary mt-1 mb-0">Name the string for each note, left to right, like reading a real piece.</p>
       <svg class="staff" id="rl-staff" viewBox="0 0 520 170" aria-label="A line of notes"></svg>
+      <p class="pick-label">Which string is the highlighted note on?</p>
       <div class="pick strs" id="rl-str"></div>
       <p class="keys" id="rl-keys"></p>
       <div class="fb" id="rl-fb" aria-live="polite"></div>
@@ -272,6 +276,7 @@ details summary{font-weight:700;cursor:pointer;margin-top:16px}
     </div></div></div>
   </div>
 </section>
+
 
 </main>
 <footer class="border-top py-3 small text-body-secondary"><div class="container-xl d-flex flex-wrap gap-3 align-items-center justify-content-between">
@@ -309,6 +314,7 @@ const CFG={
  ]};
 
 const $=id=>document.getElementById(id);
+const EXTRA_KEYS=[],EXTRA_REDRAW=[],EXTRA_RESET=[];
 const LET='CDEFGAB',PC=[0,2,4,5,7,9,11],SP=8; /* SP = half a staff space; staff index i = octave*7 + letter */
 const STR=CFG.strings,NS=STR.length,BASE=CFG.base; /* BASE = staff index of the clef's bottom line */
 const SN=k=>STR[k].lab+' string';
@@ -442,7 +448,7 @@ function pick(prev){const N=LV.N.length>1?LV.N.filter(n=>n.id!==prev):LV.N,w=N.m
   let r=Math.random()*w.reduce((a,b)=>a+b,0);for(let k=0;k<N.length;k++){r-=w[k];if(r<=0)return N[k]}return N.at(-1)}
 
 /* answer buttons: strings shown lowest to highest, as numbered by players (6th ... 1st) */
-const strBtns=id=>{$(id).style.setProperty('--n',NS);$(id).innerHTML=STR.map((s,k)=>`<button type="button" class="btn btn-outline-secondary" data-s="${k}" aria-label="${SN(k)}">${s.n}<small>${ord(NS-k)}</small></button>`).join('')};
+const strBtns=id=>{$(id).style.setProperty('--n',NS);$(id).innerHTML=STR.map((s,k)=>`<button type="button" class="btn btn-outline-secondary" data-s="${k}" aria-label="${SN(k)}">${s.n}<small>${ord(NS-k)}<span class="sw"> string</span></small></button>`).join('')};
 const fretList=()=>{const a=[];for(let f=LV.lo;f<=LV.hi;f++)a.push(f);return a};
 const finBtns=()=>{const F=fretList();$('sf-fin').style.setProperty('--n',Math.max(4,F.length));$('sf-fin').innerHTML=F.map(f=>`<button type="button" class="btn btn-outline-secondary" data-f="${f}">${f}<small>${f?'fret':'open'}</small></button>`).join('')};
 const clearBtns=(id,dis)=>$(id).querySelectorAll('.btn').forEach(b=>{b.classList.remove('ok','bad');b.disabled=!!dis});
@@ -522,7 +528,7 @@ function applyLevel(){$('lvl').value=S.lv;$('lvl-desc').textContent=LV.d;documen
 $('lvl').onchange=e=>{stopTimers();setLevel(e.target.value);applyLevel()};
 const sndPaint=()=>{$('snd').innerHTML=`<i class="fa-duotone fa-light fa-${S.snd?'volume':'volume-xmark'} fa-fw ico" aria-hidden="true"></i>${S.snd?'Sound on':'Sound off'}`;$('snd').setAttribute('aria-pressed',S.snd)};
 $('snd').onclick=()=>{S.snd=!S.snd;save();sndPaint()};
-$('reset-go').onclick=()=>{S.sc={};S.n={};save();['ws','sf','rl'].forEach(drawScore);drawTrouble();
+$('reset-go').onclick=()=>{S.sc={};S.n={};save();['ws','sf','rl'].forEach(drawScore);drawTrouble();EXTRA_RESET.forEach(f=>f());
   window.bootstrap?.Modal.getInstance($('reset-modal'))?.hide();$('reset-done').textContent='Scores cleared.';setTimeout(()=>$('reset-done').textContent='',3000)};
 
 /* ---------- keyboard: string numbers (1 = highest) or letters, then fret numbers ---------- */
@@ -534,18 +540,21 @@ document.addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||e.tar
   else if(view==='string-fret'&&SF.stage===0&&keyStr(k)>=0)sfStr(keyStr(k));
   else if(view==='string-fret'&&SF.stage===1&&keyFret(k)>=0)sfFin(keyFret(k));
   else if(view==='read-line'&&keyStr(k)>=0)rlAns(keyStr(k));
-  else used=false;if(used)e.preventDefault()});
+  else if(!EXTRA_KEYS.some(f=>f(view,k)))used=false;if(used)e.preventDefault()});
+
 
 /* ---------- routing (hash tabs in a Bootstrap navbar) ---------- */
-const VIEWS=['map','which-string','string-fret','read-line'];let view='map';
+const VIEWS=['map','which-string','string-fret','read-line',...(CFG.extraViews||[])];let view='map';
 function route(){const h=location.hash.slice(1);view=VIEWS.includes(h)?h:'map';stopTimers();
   VIEWS.forEach(v=>$('v-'+v).classList.toggle('on',v===view));
+  /* the level picker only applies to the note-reading tabs */
+  const xv=(CFG.extraViews||[]).includes(view);document.querySelectorAll('.lvl > :not(#snd)').forEach(e=>e.hidden=xv);
   document.querySelectorAll('.ks-nav .nav-link').forEach(a=>{const on=a.getAttribute('href')==='#'+view;a.classList.toggle('active',on);if(on){a.setAttribute('aria-current','page');$('nav-cur').textContent=a.textContent}else a.removeAttribute('aria-current')});
   const c=$('nav-links');if(c.classList.contains('show')&&window.bootstrap)bootstrap.Collapse.getOrCreateInstance(c,{toggle:false}).hide();
   if(view==='read-line')rlDraw()}
 window.addEventListener('hashchange',route);
 
-const redrawAll=()=>{drawMap();wsDraw();sfDraw();rlDraw()};
+const redrawAll=()=>{drawMap();wsDraw();sfDraw();rlDraw();EXTRA_REDRAW.forEach(f=>f())};
 const rlRO=new ResizeObserver(()=>{if(RL.line.length)rlDraw()});rlRO.observe($('rl-staff'));
 /* mark the page once the Font Awesome kit has drawn icons, so icon spacing only appears with real icons */
 const faOn=()=>{if(document.querySelector('svg.svg-inline--fa')||[...document.querySelectorAll('i.ico')].some(i=>i.getBoundingClientRect().width>0))document.documentElement.classList.add('fa-on')};
